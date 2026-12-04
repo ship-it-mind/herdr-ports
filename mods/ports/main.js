@@ -107,11 +107,18 @@ function forwardsOf(name) {
     .map((t) => ({ address: t.address, remote: Number(t.labels[LABEL.remote]), local: Number(t.labels[LABEL.local]) }));
 }
 
+// In WSL, xdg-open can't reach the Windows browser (and fails silently): there the link goes to wslview
+// (wslu) or rundll32's FileProtocolHandler, which hands it to Windows as is (cmd.exe's start would read
+// & in it as a command separator). Elsewhere xdg-open, in the background (some handlers return only
+// when the browser closes).
+const OPEN_URL = 'if grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; then ' +
+  'command -v wslview >/dev/null 2>&1 && exec wslview "$1" >/dev/null 2>&1; exec rundll32.exe url.dll,FileProtocolHandler "$1" >/dev/null 2>&1; ' +
+  'fi; xdg-open "$1" >/dev/null 2>&1 &';
 function openUrl(url) {
   const platform = appWindow().platform;
   if (platform === "macos") return exec("open", [url]);
   if (platform === "windows") return exec("cmd", ["/c", "start", "", url]);
-  return exec("xdg-open", [url]);
+  return exec("sh", ["-c", OPEN_URL, "ports", url]);
 }
 
 // On Linux, ports below 1024 need root here: they go to the same port plus 8000 (80 → 8080).
